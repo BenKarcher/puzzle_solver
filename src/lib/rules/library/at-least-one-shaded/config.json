@@ -1,0 +1,8 @@
+{
+	"id": "at-least-one-shaded",
+	"name": "At Least One Shaded",
+	"description": "At least one cell in the grid is shaded",
+	"categories": ["shading", "counting"],
+	"requiredSpaces": ["shading"],
+	"scope": "global"
+}
