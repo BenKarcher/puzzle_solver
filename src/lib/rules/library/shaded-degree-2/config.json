@@ -1,0 +1,8 @@
+{
+	"id": "shaded-degree-2",
+	"name": "Shaded Cells Degree 2",
+	"description": "Each shaded cell has exactly 2 orthogonally adjacent shaded cells",
+	"categories": ["shading", "counting"],
+	"requiredSpaces": ["shading"],
+	"scope": "global"
+}

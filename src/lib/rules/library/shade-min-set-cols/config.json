@@ -1,0 +1,8 @@
+{
+	"id": "shade-min-set-cols",
+	"name": "Shade Min Set Cols",
+	"description": "In each column, no shaded cell is greater than any unshaded cell (the shaded cells hold the column's smallest numbers)",
+	"categories": ["shading", "comparison"],
+	"requiredSpaces": ["shading", "digits"],
+	"scope": "global"
+}

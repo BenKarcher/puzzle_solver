@@ -1,0 +1,8 @@
+{
+	"id": "no-2x2-checkerboard",
+	"name": "No 2x2 Checkerboard",
+	"description": "No 2x2 area may have a checkerboard pattern (two diagonally opposite shaded cells with the other two unshaded)",
+	"categories": ["shading"],
+	"requiredSpaces": ["shading"],
+	"scope": "global"
+}

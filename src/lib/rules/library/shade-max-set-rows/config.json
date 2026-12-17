@@ -1,0 +1,8 @@
+{
+	"id": "shade-max-set-rows",
+	"name": "Shade Max Set Rows",
+	"description": "In each row, no shaded cell is less than any unshaded cell (the shaded cells hold the row's largest numbers)",
+	"categories": ["shading", "comparison"],
+	"requiredSpaces": ["shading", "digits"],
+	"scope": "global"
+}
