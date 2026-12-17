@@ -238,19 +238,23 @@ export function migratePuzzleJSON(raw: Record<string, unknown>): PuzzleState {
 	return state;
 }
 
+/** Rules that were split into several; saved applications of the old id expand to all of them */
+const SPLIT_RULES: Record<string, string[]> = {
+	'no-2x2-shading': ['no-2x2-shaded', 'no-2x2-unshaded']
+};
+
 /** Accept string ids (legacy) or application objects, producing valid applications */
 function normalizeApplications(list: unknown): GlobalRuleApplication[] {
 	if (!Array.isArray(list)) return [];
-	return list.map((entry) => {
-		if (typeof entry === 'string') {
-			return { key: nanoid(8), ruleId: entry, bindings: [] };
+	return list.flatMap((entry) => {
+		const app: Partial<GlobalRuleApplication> =
+			typeof entry === 'string' ? { ruleId: entry } : (entry as GlobalRuleApplication);
+		const ruleId = app.ruleId as string;
+		const bindings = app.bindings ?? [];
+		const split = SPLIT_RULES[ruleId];
+		if (split) {
+			return split.map((id) => ({ key: nanoid(8), ruleId: id, bindings: [...bindings] }));
 		}
-		const app = entry as GlobalRuleApplication;
-		return {
-			key: app.key ?? nanoid(8),
-			ruleId: app.ruleId,
-			bindings: app.bindings ?? []
-		};
+		return [{ key: app.key ?? nanoid(8), ruleId, bindings }];
 	});
 }
-

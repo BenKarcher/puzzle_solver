@@ -18,7 +18,8 @@
 		"nuri-sg",
 		"nuri-circle",
 		"nuri-triangle",
-		"no-2x2-shading"
+		"no-2x2-shaded",
+		"no-2x2-unshaded"
 	],
 	"variables": [
 		{

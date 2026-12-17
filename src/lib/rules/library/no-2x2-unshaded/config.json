@@ -1,0 +1,8 @@
+{
+	"id": "no-2x2-unshaded",
+	"name": "No 2x2 Unshaded",
+	"description": "No 2x2 area is fully unshaded",
+	"categories": ["shading"],
+	"requiredSpaces": ["shading"],
+	"scope": "global"
+}

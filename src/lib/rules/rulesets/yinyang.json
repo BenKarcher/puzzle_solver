@@ -9,7 +9,8 @@
 	"rules": [
 		"shaded-connected",
 		"unshaded-connected",
-		"no-2x2-shading",
+		"no-2x2-shaded",
+		"no-2x2-unshaded",
 		"yin-yang-secrets"
 	],
 	"variables": [
