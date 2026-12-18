@@ -35,7 +35,11 @@
 		number: { label: 'Numbers', hint: 'a number in each cell (e.g. 1–9 for sudoku)' },
 		boolean: { label: 'Boolean', hint: 'each cell is on or off (shading, object placement)' },
 		border: { label: 'Borders', hint: 'edges between cells on/off (e.g. Slitherlink)' },
-		line: { label: 'Lines', hint: 'edges carry a count (e.g. Hashiwokakero, paths)' }
+		line: { label: 'Lines', hint: 'edges carry a count (e.g. Hashiwokakero, paths)' },
+		scalar: {
+			label: 'Variable',
+			hint: 'a single named whole number that is not part of the grid; use its name in rule values, e.g. 2*x+3'
+		}
 	};
 
 	function renderOptions(v: VariableInstance): { value: string; label: string }[] {
@@ -139,9 +143,16 @@
 					<span class="kind-badge kind-{v.kind}" title={KIND_INFO[v.kind].hint}>{KIND_INFO[v.kind].label}</span>
 					<input
 						class="var-name"
+						class:mono={v.kind === 'scalar'}
 						type="text"
 						value={v.name}
-						onchange={(e) => update(v, { name: (e.target as HTMLInputElement).value })}
+						title={v.kind === 'scalar' ? 'Name used in rule values (letters, digits and _)' : undefined}
+						onchange={(e) => {
+							const input = e.target as HTMLInputElement;
+							update(v, { name: input.value });
+							// Free-variable names are normalised by the store: show what was actually kept
+							input.value = puzzleStore.getVariable(v.id)?.name ?? input.value;
+						}}
 					/>
 					<button class="icon-btn" title="Move up" onclick={() => puzzleStore.moveVariable(v.id, -1)}>▲</button>
 					<button class="icon-btn" title="Move down" onclick={() => puzzleStore.moveVariable(v.id, 1)}>▼</button>
@@ -149,7 +160,7 @@
 				</div>
 
 				<div class="var-body">
-					{#if v.kind === 'number'}
+					{#if v.kind === 'number' || v.kind === 'scalar'}
 						<label class="inline">
 							Min
 							<input
@@ -180,17 +191,21 @@
 						</label>
 					{/if}
 
-					<label class="inline">
-						Render
-						<select
-							value={v.render}
-							onchange={(e) => update(v, { render: (e.target as HTMLSelectElement).value as VariableInstance['render'] })}
-						>
-							{#each renderOptions(v) as opt}
-								<option value={opt.value}>{opt.label}</option>
-							{/each}
-						</select>
-					</label>
+					{#if v.kind !== 'scalar'}
+						<label class="inline">
+							Render
+							<select
+								value={v.render}
+								onchange={(e) => update(v, { render: (e.target as HTMLSelectElement).value as VariableInstance['render'] })}
+							>
+								{#each renderOptions(v) as opt}
+									<option value={opt.value}>{opt.label}</option>
+								{/each}
+							</select>
+						</label>
+					{:else}
+						<span class="scalar-note">Shown beside the grid</span>
+					{/if}
 
 					{#if v.render === 'shading' || (v.render === 'lines' && (v.kind === 'border' || v.kind === 'line'))}
 						<div class="inline">
@@ -244,6 +259,7 @@
 					</div>
 				{/if}
 
+				{#if v.kind !== 'scalar'}
 				<div class="var-footer">
 					<label class="constant-row" title="Constant: the solver may not change this variable. All cells you did not mark as given are fixed to the default value below.">
 						<input
@@ -277,6 +293,7 @@
 						{/if}
 					{/if}
 				</div>
+				{/if}
 			</div>
 		{/each}
 
@@ -420,6 +437,17 @@
 	.kind-boolean { background: #efebe9; color: #4e342e; }
 	.kind-border  { background: #e8f5e9; color: #2e7d32; }
 	.kind-line    { background: #fff3e0; color: #e65100; }
+	.kind-scalar  { background: #f3e5f5; color: #6a1b9a; }
+
+	.var-name.mono {
+		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	}
+
+	.scalar-note {
+		font-size: 11px;
+		color: #999;
+		align-self: center;
+	}
 
 	.var-name {
 		flex: 1;

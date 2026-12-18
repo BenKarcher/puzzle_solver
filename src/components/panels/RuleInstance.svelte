@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { puzzleStore } from '$lib/state/puzzle.svelte';
 	import { ui } from '$lib/state/ui.svelte';
-	import { bindableOccurrences, defaultBindings } from '$lib/model/variables';
-	import type { RuleConfig, RuleInstance, VarKind } from '$lib/model/types';
+	import { bindableOccurrences, defaultBindings, scalarVariables } from '$lib/model/variables';
+	import { groupValueError, parseValueInput, valueTypeOf } from '$lib/model/groupValues';
+	import type { GroupValueType, RuleConfig, RuleGroup, RuleInstance, VarKind } from '$lib/model/types';
 
 	interface Props {
 		instance: RuleInstance;
@@ -27,17 +28,45 @@
 
 	const GROUP_COLORS = ['rgba(66, 135, 245, 0.3)', 'rgba(245, 166, 66, 0.3)', 'rgba(76, 175, 80, 0.3)', 'rgba(156, 39, 176, 0.3)'];
 
-	function isGroupInvalid(
-		group: { cells: { row: number; col: number }[]; value: number | null },
-		gi: number
-	): boolean {
+	/** Why a group's value does not compile (null when fine or when there is no value field) */
+	function valueError(group: RuleGroup, gi: number): string | null {
+		const cfg = config.groups?.[gi];
+		if (!cfg?.hasValue) return null;
+		return groupValueError(puzzleStore.puzzle, cfg, group.value);
+	}
+
+	function isGroupInvalid(group: RuleGroup, gi: number): boolean {
 		const cfg = config.groups?.[gi];
 		if (!cfg) return false;
 		const isCellless = cfg.maxSize === 0;
 		if (!isCellless && group.cells.length < cfg.minSize) return true;
-		if (cfg.hasValue && group.value === null) return true;
-		return false;
+		return valueError(group, gi) !== null;
 	}
+
+	const VALUE_PLACEHOLDER: Record<GroupValueType, string> = {
+		int: '',
+		int_expr: 'e.g. 2*x+3',
+		array: 'e.g. 1, 3, 5 or 1..4',
+		array_expr: 'e.g. x, x+1, 9'
+	};
+
+	const VALUE_HELP: Record<GroupValueType, string> = {
+		int: 'A whole number',
+		int_expr: 'A whole number or an expression over your variables: + - * / % ^ ( ) abs() min() max()',
+		array: 'Whole numbers separated by commas; a..b gives every number from a to b',
+		array_expr: 'Numbers or expressions over your variables, separated by commas'
+	};
+
+	/** Names of the puzzle's free variables (usable in expression values) */
+	const variableNames = $derived(scalarVariables(puzzleStore.puzzle).map((v) => v.name));
+
+	/** True when any group of this rule takes an expression */
+	const usesExpressions = $derived(
+		(config.groups ?? []).some((g) => {
+			const t = valueTypeOf(g);
+			return g.hasValue && (t === 'int_expr' || t === 'array_expr');
+		})
+	);
 
 	function groupSizeLabel(group: { cells: { row: number; col: number }[] }, gi: number): string {
 		const cfg = config.groups?.[gi];
@@ -62,8 +91,21 @@
 	}
 
 	function updateGroupValue(groupIndex: number, value: string) {
-		const num = value === '' ? null : parseInt(value);
-		puzzleStore.setGroupValue(instance.id, groupIndex, isNaN(num as number) ? null : num);
+		const type = valueTypeOf(config.groups?.[groupIndex]);
+		puzzleStore.setGroupValue(instance.id, groupIndex, parseValueInput(type, value));
+	}
+
+	/**
+	 * Action: remember the first group's value input so a new instance can focus it.
+	 * (Used instead of bind:this because the input is rendered in two variants.)
+	 */
+	function trackFirstInput(node: HTMLInputElement, groupIndex: number) {
+		if (groupIndex === 0) firstValueInput = node;
+		return {
+			destroy() {
+				if (firstValueInput === node) firstValueInput = null;
+			}
+		};
 	}
 
 	// ── Variable bindings ─────────────────────────────────────────────────────
@@ -150,31 +192,50 @@
 				</div>
 
 				{#if cfg?.hasValue}
-					<label class="value-input">
+					{@const vType = valueTypeOf(cfg)}
+					{@const vError = valueError(group, gi)}
+					<label class="value-input" class:wide={vType !== 'int'} title={VALUE_HELP[vType]}>
 						{cfg.valueLabel ?? 'Value'}:
-						{#if gi === 0}
+						{#if vType === 'int'}
 							<input
 								type="number"
 								value={group.value ?? ''}
 								placeholder={cfg?.defaultValue !== undefined ? String(cfg.defaultValue) : ''}
-								bind:this={firstValueInput}
+								use:trackFirstInput={gi}
 								oninput={(e) => updateGroupValue(gi, (e.target as HTMLInputElement).value)}
 								onclick={(e) => e.stopPropagation()}
 							/>
 						{:else}
 							<input
-								type="number"
+								type="text"
+								class="expr"
+								spellcheck="false"
+								autocomplete="off"
 								value={group.value ?? ''}
-								placeholder={cfg?.defaultValue !== undefined ? String(cfg.defaultValue) : ''}
+								placeholder={cfg?.defaultValue !== undefined ? String(cfg.defaultValue) : VALUE_PLACEHOLDER[vType]}
+								use:trackFirstInput={gi}
 								oninput={(e) => updateGroupValue(gi, (e.target as HTMLInputElement).value)}
 								onclick={(e) => e.stopPropagation()}
 							/>
 						{/if}
 					</label>
+					{#if vError && group.value !== null}
+						<p class="value-error">{vError}</p>
+					{/if}
 				{/if}
 			</div>
 		{/each}
 	</div>
+
+	{#if usesExpressions}
+		<p class="hint">
+			{#if variableNames.length > 0}
+				Values may use your variables: <code>{variableNames.join(', ')}</code>
+			{:else}
+				Values may be expressions over free variables — add a "Variable" in Setup to use one.
+			{/if}
+		</p>
+	{/if}
 
 	<p class="hint">{activeGroupHint}</p>
 </div>
@@ -295,10 +356,33 @@
 		font-size: 12px;
 	}
 
+	.value-input.wide {
+		align-items: stretch;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.value-input input.expr {
+		width: 100%;
+		box-sizing: border-box;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	}
+
+	.value-error {
+		margin: 3px 0 0;
+		font-size: 11px;
+		color: #c62828;
+	}
+
 	.hint {
 		font-size: 11px;
 		color: #aaa;
 		font-style: italic;
 		margin-top: 8px;
+	}
+
+	.hint code {
+		font-style: normal;
+		color: #6a1b9a;
 	}
 </style>

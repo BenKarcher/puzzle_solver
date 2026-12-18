@@ -12,6 +12,7 @@
 			"minSize": 0,
 			"maxSize": 0,
 			"hasValue": true,
+			"valueType": "int_expr",
 			"valueLabel": "N"
 		}
 	],

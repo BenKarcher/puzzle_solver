@@ -2,9 +2,9 @@
 	import { puzzleStore } from '$lib/state/puzzle.svelte';
 	import { ui } from '$lib/state/ui.svelte';
 
-	// One tool per visible (non-invisible) variable instance
+	// One tool per visible (non-invisible) grid variable; free variables are edited in their own side bar
 	const toolVars = $derived(
-		puzzleStore.puzzle.variables.filter((v) => v.render !== 'invisible')
+		puzzleStore.puzzle.variables.filter((v) => v.render !== 'invisible' && v.kind !== 'scalar')
 	);
 
 	// Auto-bump to the first available variable when the active one disappears

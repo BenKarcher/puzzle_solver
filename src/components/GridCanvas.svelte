@@ -14,6 +14,7 @@
 	import { selection } from '$lib/state/selection.svelte';
 	import { ui } from '$lib/state/ui.svelte';
 	import { solverStore } from '$lib/solver/solver.svelte';
+	import VariablePanel from './VariablePanel.svelte';
 
 	let canvas: HTMLCanvasElement;
 	let container: HTMLDivElement;
@@ -205,6 +206,8 @@
 		tabindex="0"
 		aria-label="Puzzle grid"
 	></canvas>
+
+	<VariablePanel />
 </div>
 
 <svelte:window onkeydown={onKeyDown} />

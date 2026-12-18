@@ -7,7 +7,14 @@ import type {
 	RuleInstance,
 	VarKind
 } from '$lib/model/types';
-import { kindOfSpace, mznNamesFor, resolveBindingArrays, type MznNames } from '$lib/model/variables';
+import {
+	kindOfSpace,
+	mznNamesFor,
+	resolveBindingArrays,
+	scalarResolver,
+	type MznNames
+} from '$lib/model/variables';
+import { compileGroupValue, valueTypeOf } from '$lib/model/groupValues';
 import { buildVariableSpaces, type VariableSpace } from './variable-spaces';
 import { getImportSnippet } from '$lib/rules/registry';
 
@@ -24,6 +31,7 @@ export interface CompileOptions {
 /** Symbolic index-set strings per (kind, solField position) matching descriptor dims */
 function dimsFor(sp: VariableSpace, puzzle: PuzzleState): string {
 	const { rows, cols } = puzzle.dimensions;
+	if (sp.kind === 'scalar') return '1..1, 1..1';
 	if (sp.numRows === rows && sp.numCols === cols) return '1..rows, 1..cols';
 	if (sp.numRows === rows + 1 && sp.numCols === cols) return '1..rows+1, 1..cols';
 	if (sp.numRows === rows && sp.numCols === cols + 1) return '1..rows, 1..cols+1';
@@ -34,9 +42,16 @@ function dimsFor(sp: VariableSpace, puzzle: PuzzleState): string {
 
 function domainFor(sp: VariableSpace, puzzle: PuzzleState): string {
 	const v = puzzle.variables.find((x) => x.id === sp.varId);
-	if (sp.kind === 'number') return `${v?.min ?? 1}..${v?.max ?? 9}`;
+	if (sp.kind === 'number' || sp.kind === 'scalar') return `${v?.min ?? 1}..${v?.max ?? 9}`;
 	if (sp.kind === 'line') return `0..${v?.maxLinesPerPair ?? 1}`;
 	return 'bool';
+}
+
+/** Trailing comment naming the free variable a 1×1 array stands for */
+function nameComment(sp: VariableSpace, puzzle: PuzzleState): string {
+	if (sp.kind !== 'scalar') return '';
+	const name = puzzle.variables.find((v) => v.id === sp.varId)?.name ?? '';
+	return ` % free variable ${name.replace(/[^A-Za-z0-9_]/g, '_')}`;
 }
 
 /** Variable declarations, one per instance facet. Constant instances become par literals. */
@@ -51,10 +66,10 @@ function emitDeclarations(puzzle: PuzzleState, spaces: VariableSpace[]): string[
 				for (let c = 0; c < sp.numCols; c++)
 					vals.push(String(sp.getGiven(r, c)));
 			lines.push(
-				`array[${dims}] of ${parType}: ${sp.solField} = array2d(${dims}, [${vals.join(', ')}]);`
+				`array[${dims}] of ${parType}: ${sp.solField} = array2d(${dims}, [${vals.join(', ')}]);${nameComment(sp, puzzle)}`
 			);
 		} else {
-			lines.push(`array[${dims}] of var ${domainFor(sp, puzzle)}: ${sp.solField};`);
+			lines.push(`array[${dims}] of var ${domainFor(sp, puzzle)}: ${sp.solField};${nameComment(sp, puzzle)}`);
 		}
 	}
 	if (puzzle.variables.some((v) => v.kind === 'border' || v.kind === 'line')) {
@@ -221,6 +236,7 @@ function generatePredicateCall(
 	const wholeCount = config.wholeGrids?.length ?? 0;
 	const hasCoordinates = config.requiredSpaces.includes('coordinates');
 	const { rows, cols } = puzzle.dimensions;
+	const resolveName = scalarResolver(puzzle);
 
 	const args: string[] = [];
 
@@ -249,7 +265,12 @@ function generatePredicateCall(
 		const isCellless = groupCfg.maxSize === 0;
 
 		// Validation: reject call if we can't produce a valid constraint
-		if (groupCfg.hasValue && group.value === null) return null;
+		let valueArg: string | null = null;
+		if (groupCfg.hasValue) {
+			const compiled = compileGroupValue(valueTypeOf(groupCfg), group.value, resolveName);
+			if (!compiled.ok) return null;
+			valueArg = compiled.mzn;
+		}
 		if (!isCellless && groupCfg.minSize > 0 && group.cells.length < groupCfg.minSize) return null;
 
 		if (!isCellless && group.cells.length > 0) {
@@ -297,8 +318,8 @@ function generatePredicateCall(
 			}
 		}
 
-		if (groupCfg.hasValue) {
-			args.push(`${group.value}`);
+		if (valueArg !== null) {
+			args.push(valueArg);
 		}
 	}
 
@@ -456,7 +477,7 @@ export function compilePuzzleForCheck(
 		for (let r = 0; r < sp.numRows; r++) {
 			for (let c = 0; c < sp.numCols; c++) {
 				const val = sp.getValue(r, c);
-				if (sp.kind === 'number') {
+				if (sp.kind === 'number' || sp.kind === 'scalar') {
 					if (val !== null) lines.push(`constraint ${sp.mznExpr(r, c)} = ${val};`);
 				} else if (sp.kind === 'line') {
 					lines.push(`constraint ${sp.mznExpr(r, c)} = ${val ?? 0};`);

@@ -1,0 +1,17 @@
+{
+	"id": "cell-in-values",
+	"name": "Cell Is One Of",
+	"description": "Each cell in the group holds one of the listed values; entries may be expressions over your free variables (e.g. x, x+1, 9)",
+	"categories": ["arithmetic", "variables"],
+	"requiredSpaces": ["digits"],
+	"scope": "local",
+	"groups": [
+		{
+			"minSize": 1,
+			"maxSize": null,
+			"hasValue": true,
+			"valueType": "array_expr",
+			"valueLabel": "Values"
+		}
+	]
+}

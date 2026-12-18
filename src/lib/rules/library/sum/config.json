@@ -15,6 +15,7 @@
 			"minSize": 1,
 			"maxSize": null,
 			"hasValue": true,
+			"valueType": "int_expr",
 			"valueLabel": "Sum"
 		}
 	]

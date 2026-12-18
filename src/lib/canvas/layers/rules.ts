@@ -138,6 +138,13 @@ function createRenderHelpers(
 			ctx.fillStyle = color;
 			ctx.font = `${fontSize}px sans-serif`;
 
+			// Long labels (e.g. an expression as a cage sum) shrink to stay inside the cell
+			const maxWidth = cellSize * 0.84;
+			const width = ctx.measureText(text).width;
+			if (width > maxWidth) {
+				ctx.font = `${Math.max(5, (fontSize * maxWidth) / width)}px sans-serif`;
+			}
+
 			switch (position) {
 				case 'center':
 					ctx.textAlign = 'center';

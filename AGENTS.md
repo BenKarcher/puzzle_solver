@@ -32,6 +32,7 @@ Use these standardized tags in `config.json` categories. Rules can have multiple
 - `negative` — "if not marked, then NOT X" constraints (require generate.ts)
 - `shading` — shaded/unshaded cell constraints
 - `region` — region-based constraints
+- `variables` — rules whose values are expressions over free variables
 
 ### Strategy Decision
 
@@ -113,12 +114,30 @@ Each rule needs 1-3 files in `src/lib/rules/library/<rule-id>/`:
     "constraints": {
       "minSize": 2,        // min cells per group
       "maxSize": 2,        // max cells per group (null = unlimited)
-      "hasValue": false,   // whether groups have a numeric value
+      "hasValue": false,   // whether groups have a value
+      "valueType": "int",  // type of the value (only if hasValue: true), see "Group value types"
       "valueLabel": "Sum"  // label shown in UI (only if hasValue: true)
     }
   }
 }
 ```
+
+#### Group value types
+
+`valueType` decides what the user may type as a group's value and which MiniZinc parameter type the predicate receives. Omit it for `int`.
+
+| `valueType` | Predicate parameter | User types | Stored in `group.value` as |
+|-------------|---------------------|------------|-----------------------------|
+| `int` (default) | `int` | a whole number | number |
+| `int_expr` | `var int` | a whole number or an expression such as `2*x+3` | number, or the expression text |
+| `array` | `array[int] of int` | constants such as `1, 3, 5` or `1..4, 8` | the text |
+| `array_expr` | `array[int] of var int` | expressions such as `x, x+1, 9` | the text |
+
+Expressions refer to **free variables** by name. A free variable (variable kind `scalar`, added as "Variable" in Setup) is a single named integer that is not part of the grid; it is shown in a side bar next to the grid and compiled as a 1×1 array (`scalar[1,1]`, `scalar_2[1,1]`, ...). Expressions support `+ - * / % ^`, parentheses, `div`, `mod`, `abs()`, `min()`, `max()` and `pow()`; they are parsed and re-emitted as MiniZinc by `src/lib/model/expressions.ts`, never pasted into the model.
+
+Prefer `int_expr` over `int` whenever the predicate only compares or does arithmetic with the value (`sum(cells) = target`). Use `int` only when MiniZinc needs a constant: the value is a loop bound (`forall(i in 1..n)`), an array index or size, or the bound of a declared domain. A `var int` parameter still accepts plain numbers, so existing puzzles keep working.
+
+In `render.ts`, `group.value` may be a number or text — draw it with `String(group.value)`. In `generate.ts`, compile a value with `compileGroupValue(valueTypeOf(groupCfg), group.value, scalarResolver(puzzle))` from `$lib/model/groupValues`.
 
 #### `rule.mzn` (optional — Strategy 1)
 

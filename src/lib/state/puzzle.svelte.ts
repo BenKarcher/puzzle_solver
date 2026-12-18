@@ -21,7 +21,15 @@ import {
 	pickDefaultColor,
 	resizePuzzle
 } from '$lib/model/defaults';
-import { createVarGrid, defaultBindings, validatedBindings } from '$lib/model/variables';
+import {
+	createVarGrid,
+	defaultBindings,
+	nextScalarName,
+	scalarState,
+	scalarVariables,
+	validatedBindings
+} from '$lib/model/variables';
+import { renameInExpression, sanitizeVariableName } from '$lib/model/expressions';
 import { migratePuzzleJSON, syncEffectiveGlobalRules } from '$lib/model/migrate';
 import { defaultRulesetBindings, entryId, memberRuleBindings, rulesetRuleIds } from '$lib/rules/rulesets';
 import type { CandidateResult } from '$lib/solver/candidates';
@@ -129,13 +137,15 @@ class PuzzleStore {
 	addVariable(kind: VarKind, name?: string): string {
 		this.pushHistory();
 		const v = createVariableInstance(kind, name);
-		// Disambiguate default names: "Numbers", "Numbers 2", ...
-		if (!name) {
+		if (kind === 'scalar') {
+			// Free variables are referenced by name in expressions: keep names valid and unique
+			v.name = name ? this.uniqueScalarName(name, null) : nextScalarName(this.puzzle);
+		} else if (!name) {
 			const sameKind = this.puzzle.variables.filter((x) => x.kind === kind).length;
 			if (sameKind > 0) v.name = `${v.name} ${sameKind + 1}`;
 		}
 		// Give colored kinds a distinct default color
-		if (kind !== 'number') {
+		if (kind !== 'number' && kind !== 'scalar') {
 			v.color = pickDefaultColor(this.puzzle.variables, kind);
 		}
 		this.puzzle.variables = [...this.puzzle.variables, v];
@@ -158,8 +168,46 @@ class PuzzleStore {
 		this.syncEffectiveGlobalRules();
 	}
 
+	/** Closest valid free-variable name to `raw` that no other free variable uses */
+	private uniqueScalarName(raw: string, selfId: string | null): string {
+		const base = sanitizeVariableName(raw);
+		const used = new Set(
+			scalarVariables(this.puzzle).filter((v) => v.id !== selfId).map((v) => v.name)
+		);
+		if (!used.has(base)) return base;
+		let i = 2;
+		while (used.has(`${base}${i}`)) i++;
+		return `${base}${i}`;
+	}
+
 	updateVariable(varId: string, patch: Partial<VariableInstance>): void {
 		this.pushHistory();
+		const current = this.getVariable(varId);
+		if (current?.kind === 'scalar' && patch.name !== undefined) {
+			const newName = this.uniqueScalarName(patch.name, varId);
+			patch = { ...patch, name: newName };
+			// Keep expressions that mention the variable pointing at it
+			if (newName !== current.name) {
+				for (const inst of this.puzzle.localRules) {
+					for (const group of inst.groups) {
+						if (typeof group.value === 'string') {
+							group.value = renameInExpression(group.value, current.name, newName);
+						}
+					}
+				}
+			}
+		}
+		if (current?.kind === 'scalar' && (patch.min !== undefined || patch.max !== undefined)) {
+			// Drop a value that the new range no longer allows
+			const s = scalarState(this.puzzle, varId);
+			const min = patch.min ?? current.min ?? 1;
+			const max = patch.max ?? current.max ?? 9;
+			if (s && typeof s.value === 'number' && (s.value < min || s.value > max)) {
+				s.value = null;
+				s.isGiven = false;
+			}
+			if (s) s.marks = [];
+		}
 		this.puzzle.variables = this.puzzle.variables.map((v) =>
 			v.id === varId ? { ...v, ...patch, id: v.id, kind: v.kind } : v
 		);
@@ -186,6 +234,21 @@ class PuzzleStore {
 		if (!grid) return null;
 		const arr = coord.direction === 'h' ? grid.h : grid.v;
 		return arr?.[coord.row]?.[coord.col] ?? null;
+	}
+
+	// ---- Free (scalar) variables ----
+
+	getScalarVar(varId: string): CellVarState | null {
+		return scalarState(this.puzzle, varId);
+	}
+
+	setScalarVar(varId: string, value: number | null, isGiven: boolean): void {
+		const s = scalarState(this.puzzle, varId);
+		if (!s) return;
+		this.pushHistory();
+		s.value = value;
+		s.isGiven = value !== null && isGiven;
+		s.marks = [];
 	}
 
 	// ---- Cell-kind mutations ----
@@ -533,7 +596,7 @@ class PuzzleStore {
 		}
 	}
 
-	setGroupValue(instanceId: string, groupIndex: number, value: number | null): void {
+	setGroupValue(instanceId: string, groupIndex: number, value: number | string | null): void {
 		this.pushHistory();
 		const instance = this.puzzle.localRules.find((r) => r.id === instanceId);
 		if (!instance) return;

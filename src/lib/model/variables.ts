@@ -104,7 +104,8 @@ const KIND_BASE: Record<VarKind, string[]> = {
 	number: ['digits'],
 	boolean: ['shaded'],
 	border: ['border_h', 'border_v'],
-	line: ['line_h', 'line_v']
+	line: ['line_h', 'line_v'],
+	scalar: ['scalar']
 };
 
 /**
@@ -154,6 +155,7 @@ function makeGrid(rows: number, cols: number): CellVarState[][] {
 
 /** Create an empty value grid for a variable instance */
 export function createVarGrid(kind: VarKind, rows: number, cols: number): VarGrid {
+	if (kind === 'scalar') return { scalar: makeGrid(1, 1) };
 	if (kind === 'number' || kind === 'boolean') {
 		return { cells: makeGrid(rows, cols) };
 	}
@@ -178,6 +180,7 @@ export function resizeVarGrid(
 				src?.[r]?.[c] ? { ...src[r][c], marks: [...src[r][c].marks] } : createCellVarState()
 			)
 		);
+	if (kind === 'scalar') return { scalar: copy(grid.scalar, 1, 1) };
 	if (kind === 'number' || kind === 'boolean') {
 		return { cells: copy(grid.cells, rows, cols) };
 	}
@@ -188,7 +191,7 @@ export function resizeVarGrid(
 
 /** All possible values for an instance (numbers: min..max; booleans: true/false; lines: 0..max) */
 export function instanceDomain(v: VariableInstance): (number | boolean)[] {
-	if (v.kind === 'number') {
+	if (v.kind === 'number' || v.kind === 'scalar') {
 		const out: number[] = [];
 		for (let i = v.min ?? 1; i <= (v.max ?? 9); i++) out.push(i);
 		return out;
@@ -204,7 +207,7 @@ export function instanceDomain(v: VariableInstance): (number | boolean)[] {
 /** Effective compile-time default for a constant instance */
 export function constantDefault(v: VariableInstance): number | boolean {
 	if (v.defaultValue !== undefined) return v.defaultValue;
-	if (v.kind === 'number') return v.min ?? 1;
+	if (v.kind === 'number' || v.kind === 'scalar') return v.min ?? 1;
 	if (v.kind === 'line') return 0;
 	return false;
 }
@@ -216,6 +219,7 @@ export function kindLabel(kind: VarKind): string {
 		case 'boolean': return 'Boolean';
 		case 'border': return 'Borders';
 		case 'line': return 'Lines';
+		case 'scalar': return 'Variable';
 	}
 }
 
@@ -226,5 +230,43 @@ export function defaultRender(kind: VarKind): VariableInstance['render'] {
 		case 'boolean': return 'shading';
 		case 'border': return 'lines';
 		case 'line': return 'lines';
+		case 'scalar': return 'digits';
 	}
+}
+
+// ---- Free (scalar) variables ----
+
+/** The puzzle's free variables, in list order */
+export function scalarVariables(puzzle: PuzzleState): VariableInstance[] {
+	return puzzle.variables.filter((v) => v.kind === 'scalar');
+}
+
+/** The single value slot of a free variable */
+export function scalarState(puzzle: PuzzleState, varId: string): CellVarState | null {
+	return puzzle.varData[varId]?.scalar?.[0]?.[0] ?? null;
+}
+
+/**
+ * Resolver for value expressions: maps a free variable's name to the MiniZinc
+ * expression that reads it (each free variable is compiled as a 1×1 array).
+ */
+export function scalarResolver(puzzle: PuzzleState): (name: string) => string | undefined {
+	const names = mznNamesFor(puzzle);
+	const byName = new Map<string, string>();
+	for (const v of scalarVariables(puzzle)) {
+		const arr = names.get(v.id)?.arrays[0];
+		if (arr && !byName.has(v.name)) byName.set(v.name, `${arr}[1,1]`);
+	}
+	return (name) => byName.get(name);
+}
+
+/** First unused default name for a new free variable: x, y, z, a, b, ... then v1, v2, ... */
+export function nextScalarName(puzzle: PuzzleState): string {
+	const used = new Set(scalarVariables(puzzle).map((v) => v.name));
+	for (const n of 'xyzabcdefghijklmnopqrstuw') {
+		if (!used.has(n)) return n;
+	}
+	let i = 1;
+	while (used.has(`v${i}`)) i++;
+	return `v${i}`;
 }

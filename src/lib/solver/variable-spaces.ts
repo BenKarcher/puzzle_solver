@@ -39,7 +39,7 @@ export interface Candidate {
 }
 
 interface FacetSpec {
-	facet: 'cells' | 'h' | 'v';
+	facet: 'cells' | 'h' | 'v' | 'scalar';
 	numRows: number;
 	numCols: number;
 	/** Map descriptor grid (r, c) → storage grid position */
@@ -66,12 +66,15 @@ function facetsForKind(kind: VarKind, rows: number, cols: number): FacetSpec[] {
 				{ facet: 'v', numRows: rows, numCols: cols - 1, toStore: (r, c) => ({ r, c: c + 1 }) },
 				{ facet: 'h', numRows: rows - 1, numCols: cols, toStore: (r: number, c: number) => ({ r: r + 1, c }) }
 			];
+		case 'scalar':
+			// Free variables are a 1×1 space, so solving, candidates and checking treat them like any other
+			return [{ facet: 'scalar', numRows: 1, numCols: 1, toStore: (r, c) => ({ r, c }) }];
 	}
 }
 
 /** MZN base name per facet index for each kind (matches variables.ts KIND_BASE order) */
-function facetSolField(kind: VarKind, arrays: string[], facet: 'cells' | 'h' | 'v'): string {
-	if (kind === 'number' || kind === 'boolean') return arrays[0];
+function facetSolField(kind: VarKind, arrays: string[], facet: FacetSpec['facet']): string {
+	if (kind === 'number' || kind === 'boolean' || kind === 'scalar') return arrays[0];
 	if (kind === 'border') return facet === 'h' ? arrays[0] : arrays[1];
 	// line: arrays = [line_h, line_v]; the v-storage facet is line_h (horizontal connections)
 	return facet === 'v' ? arrays[0] : arrays[1];

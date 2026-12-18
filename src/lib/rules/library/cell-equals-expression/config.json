@@ -1,0 +1,17 @@
+{
+	"id": "cell-equals-expression",
+	"name": "Cell = Expression",
+	"description": "Each cell in the group equals the expression, which may use your free variables (e.g. 2*x+3)",
+	"categories": ["arithmetic", "variables"],
+	"requiredSpaces": ["digits"],
+	"scope": "local",
+	"groups": [
+		{
+			"minSize": 1,
+			"maxSize": null,
+			"hasValue": true,
+			"valueType": "int_expr",
+			"valueLabel": "Expression"
+		}
+	]
+}

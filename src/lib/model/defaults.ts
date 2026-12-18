@@ -39,7 +39,7 @@ export function createVariableInstance(kind: VarKind, name?: string): VariableIn
 		name: name ?? kindLabel(kind),
 		render: defaultRender(kind)
 	};
-	if (kind === 'number') {
+	if (kind === 'number' || kind === 'scalar') {
 		v.min = 1;
 		v.max = 9;
 	}

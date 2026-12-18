@@ -1,0 +1,24 @@
+{
+	"id": "expression-equals",
+	"name": "Expression = Expression",
+	"description": "The two expressions over your free variables must be equal (not tied to any cell), e.g. x + y = 2*z",
+	"categories": ["arithmetic", "variables"],
+	"requiredSpaces": [],
+	"scope": "local",
+	"groups": [
+		{
+			"minSize": 0,
+			"maxSize": 0,
+			"hasValue": true,
+			"valueType": "int_expr",
+			"valueLabel": "Left side"
+		},
+		{
+			"minSize": 0,
+			"maxSize": 0,
+			"hasValue": true,
+			"valueType": "int_expr",
+			"valueLabel": "Right side"
+		}
+	]
+}

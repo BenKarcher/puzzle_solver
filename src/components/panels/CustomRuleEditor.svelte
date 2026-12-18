@@ -3,7 +3,10 @@
 	import JSZip from 'jszip';
 	import { puzzleStore } from '$lib/state/puzzle.svelte';
 	import { getAllLoadedRules, getAvailableImports } from '$lib/rules/registry';
-	import type { CustomRuleDefinition, RequiredSpace, RuleGroupConfig, WholeGridSpace } from '$lib/model/types';
+	import type { CustomRuleDefinition, GroupValueType, RequiredSpace, RuleGroupConfig, WholeGridSpace } from '$lib/model/types';
+	import { VALUE_MZN_TYPE, VALUE_TYPE_LABEL, valueTypeOf } from '$lib/model/groupValues';
+
+	const VALUE_TYPES: GroupValueType[] = ['int', 'int_expr', 'array', 'array_expr'];
 
 	interface Props {
 		editingRule?: CustomRuleDefinition | null;
@@ -186,7 +189,7 @@
 			}
 			if (g.hasValue) {
 				const label = (g.valueLabel ?? 'value').toLowerCase().replace(/\s+/g, '_') || 'value';
-				args.push(`int: ${label}${suffix}`);
+				args.push(`${VALUE_MZN_TYPE[valueTypeOf(g)]}: ${label}${suffix}`);
 			}
 		}
 		return `predicate ${predicateName}(${args.join(', ')})`;
@@ -226,6 +229,7 @@
 						maxSize: g.maxSize,
 						hasValue: g.hasValue,
 						valueLabel: g.hasValue ? (g.valueLabel ?? 'Value') : undefined,
+						...(g.hasValue && valueTypeOf(g) !== 'int' ? { valueType: g.valueType } : {}),
 					}))
 				: undefined,
 			// Global rules are predicates too now — the compiler calls them with the bound arrays
@@ -280,6 +284,7 @@
 				maxSize: g.maxSize,
 				hasValue: g.hasValue,
 				...(g.hasValue ? { valueLabel: g.valueLabel ?? 'Value' } : {}),
+				...(g.hasValue && valueTypeOf(g) !== 'int' ? { valueType: g.valueType } : {}),
 			}));
 		}
 		config.predicateName = predicateName;
@@ -503,6 +508,17 @@
 											value={g.valueLabel ?? 'Value'}
 											oninput={(e) => updateGroupConfig(gi, { valueLabel: (e.target as HTMLInputElement).value })}
 										/>
+									</label>
+									<label title="What the user may type as the value, and the MiniZinc type the predicate receives">
+										Value type
+										<select
+											value={valueTypeOf(g)}
+											onchange={(e) => updateGroupConfig(gi, { valueType: (e.target as HTMLSelectElement).value as GroupValueType })}
+										>
+											{#each VALUE_TYPES as t}
+												<option value={t}>{VALUE_TYPE_LABEL[t]} ({VALUE_MZN_TYPE[t]})</option>
+											{/each}
+										</select>
 									</label>
 								{/if}
 							</div>

@@ -4,6 +4,7 @@ import { puzzleStore } from '$lib/state/puzzle.svelte';
 import { selection } from '$lib/state/selection.svelte';
 import { ui } from '$lib/state/ui.svelte';
 import { getRuleById } from '$lib/rules/registry';
+import { valueTypeOf } from '$lib/model/groupValues';
 
 /** The variable instance the grid tools currently edit (null when none) */
 function activeVar(): VariableInstance | null {
@@ -38,13 +39,18 @@ function selectedGroupAllowsRepeats(): boolean {
 	return cfg?.allowRepeats === true;
 }
 
-/** True when the currently-edited rule group has a value field. */
+/**
+ * True when the currently-edited rule group has a value field that digit keys can
+ * fill in (whole numbers and expressions; lists are typed in the side panel only).
+ */
 function selectedGroupHasValue(): boolean {
 	if (!ui.selectedRuleInstanceId) return false;
 	const inst = puzzleStore.puzzle.localRules.find((r) => r.id === ui.selectedRuleInstanceId);
 	if (!inst) return false;
 	const cfg = getRuleById(inst.ruleId)?.config.groups?.[ui.selectedGroupIndex];
-	return cfg?.hasValue === true;
+	if (cfg?.hasValue !== true) return false;
+	const type = valueTypeOf(cfg);
+	return type === 'int' || type === 'int_expr';
 }
 
 // Track the boolean value being painted during a drag

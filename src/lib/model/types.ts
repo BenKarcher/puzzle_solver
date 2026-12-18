@@ -18,7 +18,12 @@ export interface EdgeCoord {
 
 // ---- Variable instances ----
 
-export type VarKind = 'number' | 'boolean' | 'border' | 'line';
+/**
+ * 'scalar' is a free variable: a single named integer that is not tied to the
+ * grid. It is shown in a side bar next to the grid and can be referenced by
+ * name inside rule value expressions.
+ */
+export type VarKind = 'number' | 'boolean' | 'border' | 'line' | 'scalar';
 
 /**
  * How a variable instance is drawn on the canvas.
@@ -34,9 +39,12 @@ export interface VariableInstance {
 	/** Stable unique id (nanoid); referenced by varData and rule bindings */
 	id: string;
 	kind: VarKind;
-	/** Display name (UI only — never used in MiniZinc) */
+	/**
+	 * Display name (UI only — never used in MiniZinc). For scalar kinds it is also
+	 * the identifier used in value expressions, so it is kept a valid, unique name.
+	 */
 	name: string;
-	/** number kind: value range */
+	/** number/scalar kinds: value range */
 	min?: number;
 	max?: number;
 	/** line kind: maximum lines between one cell pair */
@@ -64,11 +72,13 @@ export interface CellVarState {
  * - number/boolean kinds: `cells` (rows × cols)
  * - border/line kinds: `h` ((rows+1) × cols, node-indexed going right) and
  *   `v` (rows × (cols+1), node-indexed going down). Line kinds only use interior slots.
+ * - scalar kind: `scalar` (always 1 × 1, independent of the grid size)
  */
 export interface VarGrid {
 	cells?: CellVarState[][];
 	h?: CellVarState[][];
 	v?: CellVarState[][];
+	scalar?: CellVarState[][];
 }
 
 // ---- Cell data (per-variable values live in PuzzleState.varData) ----
@@ -98,11 +108,23 @@ export type RequiredSpace =
 /** Spaces that can be passed as whole-grid predicate args (local rules) */
 export type WholeGridSpace = 'digits' | 'shading' | 'borders' | 'lines';
 
+/**
+ * Type of a group's value, which decides both what the user may type and the
+ * MiniZinc parameter type the predicate receives:
+ * - 'int'        → `int`               a constant whole number (default)
+ * - 'int_expr'   → `var int`           an expression such as `2*x+3` over free variables
+ * - 'array'      → `array[int] of int`     constant list such as `1, 3, 5` or `1..4`
+ * - 'array_expr' → `array[int] of var int` list of expressions such as `x, x+1, 9`
+ */
+export type GroupValueType = 'int' | 'int_expr' | 'array' | 'array_expr';
+
 export interface RuleGroupConfig {
 	minSize: number;
 	/** null = unbounded; 0 = cell-less (value-only group, skipped in predicate cell args) */
 	maxSize: number | null;
 	hasValue: boolean;
+	/** Type of the value (only when hasValue); defaults to 'int' */
+	valueType?: GroupValueType;
 	valueLabel?: string;
 	/** Pre-filled value when a new instance is created; cleared on first user keypress. */
 	defaultValue?: number;
@@ -142,7 +164,11 @@ export interface RuleConfig {
 
 export interface RuleGroup {
 	cells: CellCoord[];
-	value: number | null;
+	/**
+	 * Whole numbers are stored as numbers; expressions and lists (see
+	 * GroupValueType) are stored as the text the user typed.
+	 */
+	value: number | string | null;
 }
 
 export interface RuleInstance {
